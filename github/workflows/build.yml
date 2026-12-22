@@ -1,0 +1,54 @@
+
+name: Build KaM Android
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Install dependencies
+        run: brew install fpc innoextract
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Checkout KaM Android
+        uses: actions/checkout@v4
+        with:
+          repository: Vadim170/kam-remake-android
+          ref: android/r16397
+          path: kam-remake
+          submodules: recursive
+
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=$HOME/Library/Android/sdk" >> "$GITHUB_ENV"
+          echo "$HOME/Library/Android/sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$HOME/Library/Android/sdk/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Install SDK and NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-36" "ndk;29.0.13599879" "cmake;3.22.1"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.13599879" >> "$GITHUB_ENV"
+
+      - name: Build toolchain
+        working-directory: kam-remake
+        run: android/toolchain/setup_toolchain.sh
+
+      - name: Build debug APK
+        working-directory: kam-remake/android
+        run: ./build_apk.sh
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: kam-remake-debug
+          path: kam-remake/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
